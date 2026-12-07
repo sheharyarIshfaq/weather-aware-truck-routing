@@ -2,6 +2,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from routing import views
+from routing.services.places import GeocodingError
 from routing.services.plan import NoForecast
 from routing.services.routing import NoRouteFound, RoutingError
 from routing.services.weather import WeatherUnavailable
@@ -74,3 +75,23 @@ def test_service_errors_become_clear_responses(monkeypatch, error, status):
     response = post(VALID)
     assert response.status_code == status
     assert response.json() == {'detail': str(error)}
+
+
+def test_geocode_returns_matches(monkeypatch):
+    monkeypatch.setattr(views, 'search', lambda q: [{'name': f'{q}, Texas', 'lon': -96.8, 'lat': 32.78}])
+    response = APIClient().get('/api/geocode', {'q': 'Dallas'})
+    assert response.status_code == 200
+    assert response.json() == [{'name': 'Dallas, Texas', 'lon': -96.8, 'lat': 32.78}]
+
+
+@pytest.mark.parametrize('query', [{}, {'q': ''}, {'q': 'x' * 101}])
+def test_geocode_needs_a_short_query(query):
+    assert APIClient().get('/api/geocode', query).status_code == 400
+
+
+def test_geocode_service_error_is_a_502(monkeypatch):
+    def failing_search(q):
+        raise GeocodingError('Could not reach the place search service.')
+
+    monkeypatch.setattr(views, 'search', failing_search)
+    assert APIClient().get('/api/geocode', {'q': 'Dallas'}).status_code == 502

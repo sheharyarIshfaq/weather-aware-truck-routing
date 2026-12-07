@@ -3,7 +3,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import PlanRequestSerializer
+from .serializers import GeocodeQuerySerializer, PlanRequestSerializer
+from .services.places import GeocodingError, search
 from .services.plan import NoForecast, build_plan
 from .services.routing import NoRouteFound, RoutingError
 from .services.weather import WeatherUnavailable
@@ -35,6 +36,16 @@ class PlanView(APIView):
         except (NoRouteFound, NoForecast, RoutingError, WeatherUnavailable) as error:
             return Response({'detail': str(error)}, status=_status_for(error))
         return Response(plan)
+
+
+class GeocodeView(APIView):
+    def get(self, request):
+        params = GeocodeQuerySerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        try:
+            return Response(search(params.validated_data['q']))
+        except GeocodingError as error:
+            return Response({'detail': str(error)}, status=status.HTTP_502_BAD_GATEWAY)
 
 
 def _status_for(error):

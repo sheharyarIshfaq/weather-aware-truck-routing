@@ -17,3 +17,7 @@ class PlanRequestSerializer(serializers.Serializer):
         if data['origin'] == data['destination']:
             raise serializers.ValidationError('Start and destination are the same place.')
         return data
+
+
+class GeocodeQuerySerializer(serializers.Serializer):
+    q = serializers.CharField(max_length=100)
