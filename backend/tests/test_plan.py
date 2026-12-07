@@ -43,6 +43,7 @@ def fake_forecasts(start=DEPARTURE, hours=72):
 def services(monkeypatch):
     monkeypatch.setattr(plan, 'get_routes', lambda origin, destination: [STORM, SLOW, CALM])
     monkeypatch.setattr(plan, 'forecasts', fake_forecasts())
+    monkeypatch.setattr(plan, 'place_name', lambda lon, lat: f'Town at {lon}, {lat}')
 
 
 def run(load_lb=20_000, interval_mi=25):
@@ -104,3 +105,31 @@ def test_departure_outside_the_forecast_is_rejected(monkeypatch):
     monkeypatch.setattr(plan, 'forecasts', fake_forecasts(start=datetime(2026, 12, 20, tzinfo=UTC)))
     with pytest.raises(NoForecast):
         run()
+
+
+def test_stretches_group_checkpoints_and_name_the_worst_spot(services):
+    storm = run()['routes'][2]
+    assert storm['stretches'] == [
+        {
+            'level': 'low',
+            'cause': None,
+            'rule': None,
+            'start_mi': 0.0,
+            'end_mi': 25.0,
+            'start_eta': '2026-12-07T12:00:00Z',
+            'end_eta': '2026-12-07T12:25:00Z',
+            'peak_index': 0,
+            'place': 'Town at -97.0, 32.0',
+        },
+        {
+            'level': 'severe',
+            'cause': 'wind',
+            'rule': None,
+            'start_mi': 25.0,
+            'end_mi': 50.0,
+            'start_eta': '2026-12-07T12:25:00Z',
+            'end_eta': '2026-12-07T12:50:00Z',
+            'peak_index': 1,
+            'place': 'Town at -98.0, 36.0',
+        },
+    ]
