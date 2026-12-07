@@ -12,8 +12,9 @@ import Typography from '@mui/material/Typography'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Interval, Place, Trip } from '../api.ts'
 import { searchPlaces } from '../api.ts'
-import { defaultDeparture, formatPounds, inputValueToIso, parsePounds, timeZoneName, toInputValue } from '../utils/format.ts'
+import { defaultDeparture, formatPounds, inputValueToIso, parsePounds, toInputValue } from '../utils/format.ts'
 import { colors, riskColors } from '../theme.ts'
+import { DepartureField } from './DepartureField.tsx'
 import { PlaceField, type PlaceInput } from './PlaceField.tsx'
 
 const FORECAST_DAYS = 15
@@ -132,51 +133,31 @@ export function TripForm({ initialTrip, onSubmit }: Props) {
         </Box>
       </Stack>
 
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.6fr) minmax(0, 1fr)' },
-          gap: 1.5,
-          mt: 2.5,
-          '& .MuiInputBase-input': { px: 1.5, fontSize: 15 },
-          '& .MuiFormHelperText-root': { mx: 0 },
-        }}
-      >
-        <Box>
-          <FieldLabel htmlFor="departure">Leaving</FieldLabel>
-          <TextField
-            id="departure"
-            type="datetime-local"
-            fullWidth
-            value={departure}
-            onChange={(event) => setDeparture(event.target.value)}
-            error={Boolean(departureProblem)}
-            helperText={departureProblem ?? timeZoneName()}
-          />
-        </Box>
-        <Box>
-          <FieldLabel htmlFor="load">Load weight</FieldLabel>
-          <TextField
-            id="load"
-            fullWidth
-            value={loadText}
-            onChange={(event) => setLoadText(event.target.value)}
-            onBlur={() => setLoadText(load === null ? '' : formatPounds(load))}
-            error={load === null}
-            helperText={load === null ? 'Enter the load in pounds.' : ' '}
-            slotProps={{
-              htmlInput: { inputMode: 'numeric' },
-              input: { endAdornment: <InputAdornment position="end">lb</InputAdornment> },
-            }}
-          />
+      <Box sx={{ mt: 2 }}>
+        <FieldLabel id="departure-label">Leaving</FieldLabel>
+        <Box role="group" aria-labelledby="departure-label">
+          <DepartureField value={departure} error={departureProblem} onChange={setDeparture} />
         </Box>
       </Box>
 
-      <Box sx={{ bgcolor: colors.subtle, borderRadius: '10px', px: 2, py: 1.5, mt: 1, fontSize: 14, color: colors.muted }}>
-        Heavy loads are riskier in strong wind. Over 30,000 lb, 45 mph wind means no travel.
+      <Box sx={{ mt: 1.5, '& .MuiInputBase-input': { px: 1.5, fontSize: 15 }, '& .MuiFormHelperText-root': { mx: 0 } }}>
+        <FieldLabel htmlFor="load">Load weight</FieldLabel>
+        <TextField
+          id="load"
+          fullWidth
+          value={loadText}
+          onChange={(event) => setLoadText(event.target.value)}
+          onBlur={() => setLoadText(load === null ? '' : formatPounds(load))}
+          error={load === null}
+          helperText={load === null ? 'Enter the load in pounds.' : 'Over 30,000 lb, 45 mph wind means no travel.'}
+          slotProps={{
+            htmlInput: { inputMode: 'numeric' },
+            input: { endAdornment: <InputAdornment position="end">lb</InputAdornment> },
+          }}
+        />
       </Box>
 
-      <FieldLabel id="interval-label" sx={{ mt: 2.5 }}>
+      <FieldLabel id="interval-label" sx={{ mt: 1.5 }}>
         Check the weather every
       </FieldLabel>
       <ToggleButtonGroup

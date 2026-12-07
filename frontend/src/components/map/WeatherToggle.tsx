@@ -3,16 +3,15 @@ import CircularProgress from '@mui/material/CircularProgress'
 import { colors } from '../../theme.ts'
 import { CONTROLS_Z } from './layers.ts'
 
-type Props = { on: boolean; loading: boolean; failed: boolean; onToggle: () => void }
+type Props = { on: boolean; loading: boolean; failed: boolean; onToggle: () => void; onRetry: () => void }
 
-export function WeatherToggle({ on, loading, failed, onToggle }: Props) {
-  const label = failed ? 'Weather unavailable' : 'Weather'
+export function WeatherToggle({ on, loading, failed, onToggle, onRetry }: Props) {
+  const active = on && !failed
 
   return (
     <Button
-      onClick={onToggle}
-      disabled={failed}
-      aria-pressed={on}
+      onClick={failed ? onRetry : onToggle}
+      aria-pressed={failed ? undefined : on}
       startIcon={loading && on ? <CircularProgress size={16} color="inherit" /> : <LayersIcon />}
       sx={{
         position: 'absolute',
@@ -25,13 +24,13 @@ export function WeatherToggle({ on, loading, failed, onToggle }: Props) {
         fontSize: 16,
         fontWeight: 600,
         borderRadius: 2.5,
-        bgcolor: on ? colors.ink : '#fff',
-        color: on ? '#fff' : colors.ink,
+        bgcolor: active ? colors.ink : '#fff',
+        color: active ? '#fff' : failed ? colors.secondary : colors.ink,
         boxShadow: '0 1px 2px rgba(16,24,40,.06), 0 6px 16px rgba(16,24,40,.12)',
-        '&:hover': { bgcolor: on ? '#2A3038' : colors.subtle },
+        '&:hover': { bgcolor: active ? '#2A3038' : colors.subtle },
       }}
     >
-      {label}
+      {failed ? 'Retry weather' : 'Weather'}
     </Button>
   )
 }

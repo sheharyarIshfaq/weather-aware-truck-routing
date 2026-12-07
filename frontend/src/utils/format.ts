@@ -28,13 +28,14 @@ export function parsePounds(text: string) {
   return digits ? Number(digits) : null
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
-const weekdayTimeFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', hour12: true, minute: '2-digit' })
+const weekdayTimeFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', hour12: true, minute: '2-digit' })
 const dayTimeFormat = new Intl.DateTimeFormat(undefined, {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
   hour: 'numeric',
+  hour12: true,
   minute: '2-digit',
 })
 

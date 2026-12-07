@@ -111,9 +111,10 @@ export function TripPlannerPage() {
         weather={{
           heatmap: heatmap.data,
           on: weatherOn,
-          loading: heatmap.isPending,
-          failed: heatmap.isError,
+          loading: heatmap.isPending || heatmap.isFetching,
+          failed: heatmap.isError && !heatmap.isFetching,
           onToggle: () => setWeatherOn(!weatherOn),
+          onRetry: () => heatmap.refetch(),
         }}
         quiet={panel.quiet}
         onSelectRoute={selectRoute}

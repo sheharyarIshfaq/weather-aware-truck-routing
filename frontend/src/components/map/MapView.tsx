@@ -26,6 +26,7 @@ export type Weather = {
   loading: boolean
   failed: boolean
   onToggle: () => void
+  onRetry: () => void
 }
 
 type Props = {
@@ -117,7 +118,13 @@ export function MapView(props: Props) {
       {wide && focused && !quiet && selected && <MileChips route={selected} />}
       {plan && trip && selected && (
         <>
-          <WeatherToggle on={weather.on} loading={weather.loading} failed={weather.failed} onToggle={weather.onToggle} />
+          <WeatherToggle
+            on={weather.on}
+            loading={weather.loading}
+            failed={weather.failed}
+            onToggle={weather.onToggle}
+            onRetry={weather.onRetry}
+          />
           <WeatherBar
             route={selected}
             departure={trip.departure}

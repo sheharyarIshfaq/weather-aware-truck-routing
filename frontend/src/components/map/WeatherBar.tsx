@@ -29,9 +29,9 @@ const LEGEND = [
 const WIDE_FOLLOW_MARGIN = { top: 90, right: 90, bottom: 170, left: 460 }
 const NARROW_FOLLOW_MARGIN = { top: 80, right: 40, bottom: 200, left: 40 }
 
-const weekdayTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
-const weekdayHour = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric' })
-const hourOnly = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
+const weekdayTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', hour12: true, minute: '2-digit' })
+const weekdayHour = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', hour12: true })
+const hourOnly = new Intl.DateTimeFormat(undefined, { hour: 'numeric', hour12: true })
 
 type Props = {
   route: Route
