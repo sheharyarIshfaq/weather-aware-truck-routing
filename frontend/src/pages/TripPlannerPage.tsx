@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Trip } from '../api.ts'
-import { fetchPlan } from '../api.ts'
+import { fetchHeatmap, fetchPlan } from '../api.ts'
 import { MapView, type PickedCheckpoint } from '../components/map/MapView.tsx'
 import { Panel } from '../components/Panel.tsx'
 import { RouteDetails } from '../components/RouteDetails.tsx'
@@ -15,10 +15,19 @@ export function TripPlannerPage() {
   const [step, setStep] = useState<Step>('plan')
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PickedCheckpoint | null>(null)
+  const [weatherOn, setWeatherOn] = useState(false)
 
   const plan = useQuery({
     queryKey: ['plan', trip],
     queryFn: () => fetchPlan(trip!),
+    enabled: trip !== null,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+  const heatmap = useQuery({
+    queryKey: ['heatmap', trip],
+    queryFn: () => fetchHeatmap(trip!),
     enabled: trip !== null,
     staleTime: 5 * 60_000,
     retry: false,
@@ -55,6 +64,13 @@ export function TripPlannerPage() {
         selectedId={selected?.id ?? null}
         focused={step === 'details'}
         picked={picked}
+        weather={{
+          heatmap: heatmap.data,
+          on: weatherOn,
+          loading: heatmap.isPending,
+          failed: heatmap.isError,
+          onToggle: () => setWeatherOn(!weatherOn),
+        }}
         onSelectRoute={selectRoute}
         onPick={setPicked}
       />

@@ -44,7 +44,7 @@ export function formatDuration(seconds: number) {
   return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
 }
 
-export function formatTime(moment: string | Date) {
+export function formatTime(moment: string | number | Date) {
   return timeFormat.format(new Date(moment))
 }
 
