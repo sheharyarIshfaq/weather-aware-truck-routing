@@ -95,3 +95,30 @@ def test_geocode_service_error_is_a_502(monkeypatch):
 
     monkeypatch.setattr(views, 'search', failing_search)
     assert APIClient().get('/api/geocode', {'q': 'Dallas'}).status_code == 502
+
+
+def test_heatmap_takes_the_same_input_as_the_plan(monkeypatch):
+    received = {}
+
+    def fake_build_heatmap(**kwargs):
+        received.update(kwargs)
+        return {'points': [[-97.0, 32.0]], 'levels': [[0] * 49]}
+
+    monkeypatch.setattr(views, 'build_heatmap', fake_build_heatmap)
+    response = APIClient().post('/api/heatmap', VALID, format='json')
+
+    assert response.status_code == 200
+    assert response.json()['points'] == [[-97.0, 32.0]]
+    assert set(received) == {'origin', 'destination', 'departure', 'load_lb'}
+
+
+def test_heatmap_validates_input():
+    assert APIClient().post('/api/heatmap', {}, format='json').status_code == 400
+
+
+def test_heatmap_service_error_is_a_503(monkeypatch):
+    def failing_build_heatmap(**kwargs):
+        raise WeatherUnavailable('The weather service is busy.')
+
+    monkeypatch.setattr(views, 'build_heatmap', failing_build_heatmap)
+    assert APIClient().post('/api/heatmap', VALID, format='json').status_code == 503

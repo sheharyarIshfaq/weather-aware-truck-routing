@@ -1,8 +1,9 @@
 from django.urls import path
 
-from .views import GeocodeView, PlanView
+from .views import GeocodeView, HeatmapView, PlanView
 
 urlpatterns = [
     path('geocode', GeocodeView.as_view(), name='geocode'),
     path('plan', PlanView.as_view(), name='plan'),
+    path('heatmap', HeatmapView.as_view(), name='heatmap'),
 ]
