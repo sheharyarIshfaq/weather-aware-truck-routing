@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 import httpx
 from django.conf import settings
 from django.core.cache import cache
@@ -16,7 +18,7 @@ class GeocodingError(Exception):
 
 def search(query):
     query = query.strip()
-    key = f'search:{query.lower()}'
+    key = f'search:{quote(query.lower())}'
     results = cache.get(key)
     if results is None:
         data = _get_json(FORWARD_URL, {'q': query, 'limit': SEARCH_LIMIT})
