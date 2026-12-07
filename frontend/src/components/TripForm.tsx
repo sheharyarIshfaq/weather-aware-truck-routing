@@ -12,7 +12,7 @@ import Typography from '@mui/material/Typography'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Interval, Place, Trip } from '../api.ts'
 import { searchPlaces } from '../api.ts'
-import { defaultDeparture, formatPounds, inputValueToIso, parsePounds, timeZoneName } from '../utils/format.ts'
+import { defaultDeparture, formatPounds, inputValueToIso, parsePounds, timeZoneName, toInputValue } from '../utils/format.ts'
 import { colors, riskColors } from '../theme.ts'
 import { PlaceField, type PlaceInput } from './PlaceField.tsx'
 
@@ -21,15 +21,18 @@ const DENVER: Place = { name: 'Denver, Colorado, United States', lon: -104.98610
 
 type PlaceProblem = { message: string; suggestion: Place | null }
 
-type Props = { onSubmit: (trip: Trip) => void }
+type Props = { initialTrip: Trip | null; onSubmit: (trip: Trip) => void }
 
-export function TripForm({ onSubmit }: Props) {
+export function TripForm({ initialTrip, onSubmit }: Props) {
   const queryClient = useQueryClient()
-  const [origin, setOrigin] = useState<PlaceInput>({ text: DALLAS.name, place: DALLAS })
-  const [destination, setDestination] = useState<PlaceInput>({ text: DENVER.name, place: DENVER })
-  const [departure, setDeparture] = useState(defaultDeparture)
-  const [loadText, setLoadText] = useState('38,000')
-  const [intervalMi, setIntervalMi] = useState<Interval>(25)
+  const start = initialTrip ?? { origin: DALLAS, destination: DENVER, loadLb: 38_000, intervalMi: 25 as Interval }
+  const [origin, setOrigin] = useState<PlaceInput>({ text: start.origin.name, place: start.origin })
+  const [destination, setDestination] = useState<PlaceInput>({ text: start.destination.name, place: start.destination })
+  const [departure, setDeparture] = useState(() =>
+    initialTrip ? toInputValue(new Date(initialTrip.departure)) : defaultDeparture(),
+  )
+  const [loadText, setLoadText] = useState(formatPounds(start.loadLb))
+  const [intervalMi, setIntervalMi] = useState<Interval>(start.intervalMi)
   const [problems, setProblems] = useState<Record<string, PlaceProblem>>({})
   const [checking, setChecking] = useState(false)
 

@@ -27,3 +27,42 @@ export function parsePounds(text: string) {
   const digits = text.replace(/[^0-9]/g, '')
   return digits ? Number(digits) : null
 }
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const weekdayTimeFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+const dayTimeFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+export function formatDuration(seconds: number) {
+  const minutes = Math.round(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
+}
+
+export function formatTime(moment: string | Date) {
+  return timeFormat.format(new Date(moment))
+}
+
+export function formatDayTime(moment: string | Date) {
+  return dayTimeFormat.format(new Date(moment))
+}
+
+export function formatArrival(departureIso: string, durationS: number) {
+  const departure = new Date(departureIso)
+  const arrival = new Date(departure.getTime() + durationS * 1000)
+  const sameDay = arrival.toDateString() === departure.toDateString()
+  return sameDay ? timeFormat.format(arrival) : weekdayTimeFormat.format(arrival)
+}
+
+export function formatMiles(miles: number) {
+  return Math.round(miles).toLocaleString('en-US')
+}
+
+export function shortPlaceName(name: string) {
+  return name.split(',')[0]
+}
