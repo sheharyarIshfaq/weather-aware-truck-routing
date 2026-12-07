@@ -18,6 +18,10 @@ class RoutingError(Exception):
     pass
 
 
+class NoRouteFound(RoutingError):
+    pass
+
+
 @dataclass(frozen=True)
 class Route:
     coords: list
@@ -101,7 +105,7 @@ def _directions(points):
     path = ';'.join(f'{lon},{lat}' for lon, lat in points)
     data = _get_json(MAPBOX_DIRECTIONS_URL + path, params)
     if data.get('code') != 'Ok' or not data.get('routes'):
-        raise RoutingError('No road route between these places.')
+        raise NoRouteFound('No road route between these places.')
     return [_route(route) for route in data['routes']]
 
 
@@ -132,7 +136,7 @@ def _get_json(url, params):
     if response.status_code in (401, 403):
         raise RoutingError('The routing service rejected the request. Check MAPBOX_TOKEN.')
     if response.status_code == 422:
-        raise RoutingError('No road route between these places.')
+        raise NoRouteFound('No road route between these places.')
     if response.is_error:
         raise RoutingError(f'The routing service returned an error ({response.status_code}).')
     return response.json()

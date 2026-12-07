@@ -2,7 +2,7 @@ import httpx
 import pytest
 import respx
 
-from routing.services.routing import MAPBOX_DIRECTIONS_URL, RoutingError, get_routes
+from routing.services.routing import MAPBOX_DIRECTIONS_URL, NoRouteFound, RoutingError, get_routes
 
 ORIGIN = (-96.8, 32.78)
 DESTINATION = (-104.99, 39.74)
@@ -122,7 +122,7 @@ def test_routes_are_cached():
 @respx.mock
 def test_no_road_between_the_places():
     mock_mapbox(no_route())
-    with pytest.raises(RoutingError, match='No road route'):
+    with pytest.raises(NoRouteFound):
         get_routes(ORIGIN, DESTINATION)
 
 
