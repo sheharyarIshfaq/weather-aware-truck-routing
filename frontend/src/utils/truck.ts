@@ -19,7 +19,8 @@ export function truckPath(route: Route): TruckPath {
 
 export function truckPosition(path: TruckPath, time: number): [number, number] | null {
   const { etas, stops } = path
-  if (time < etas[0] || time > etas[etas.length - 1]) return null
+  if (time < etas[0]) return null
+  if (time >= etas[etas.length - 1]) return path.coords[path.coords.length - 1]
   const next = Math.max(1, etas.findIndex((eta) => eta >= time))
   const span = etas[next] - etas[next - 1]
   const share = span ? (time - etas[next - 1]) / span : 1

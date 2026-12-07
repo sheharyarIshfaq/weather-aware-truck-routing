@@ -32,6 +32,7 @@ export function WeatherBar({ route, departure, heatReady }: Props) {
   const start = useMemo(() => new Date(departure).getTime(), [departure])
   const path = useMemo(() => truckPath(route), [route])
   const arrivalHour = route.duration_s / 3600
+  const arrival = start + route.duration_s * 1000
 
   const hour = useRef(0)
   const frame = useRef(0)
@@ -60,9 +61,9 @@ export function WeatherBar({ route, departure, heatReady }: Props) {
       const element = truck.current.marker.getElement()
       element.style.visibility = position ? 'visible' : 'hidden'
       if (position) truck.current.marker.setLngLat(position)
-      truck.current.label.textContent = `Truck at ${formatTime(time)}`
+      truck.current.label.textContent = time >= arrival ? `Arrived ${formatTime(arrival)}` : `Truck at ${formatTime(time)}`
     }
-  }, [mapRef, start, path])
+  }, [mapRef, start, path, arrival])
 
   const schedule = useCallback(() => {
     if (frame.current) return
@@ -139,7 +140,7 @@ export function WeatherBar({ route, departure, heatReady }: Props) {
       </Box>
 
       <Box sx={{ flex: 1, minWidth: 0, position: 'relative', pt: 2.5 }}>
-        {arrivalHour <= LAST_HOUR && <ArrivalTick hour={arrivalHour} time={start + route.duration_s * 1000} />}
+        {arrivalHour <= LAST_HOUR && <ArrivalTick hour={arrivalHour} time={arrival} />}
         <Box
           component="input"
           ref={input}
