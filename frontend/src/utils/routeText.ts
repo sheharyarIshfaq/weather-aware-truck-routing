@@ -1,5 +1,5 @@
-import type { Level, Route, Stretch, Summary } from '../api.ts'
-import { formatMiles, formatTime } from './format.ts'
+import type { Cause, Checkpoint, Level, Route, Stretch, Summary, Trip } from '../api.ts'
+import { formatMiles, formatTime, shortPlaceName } from './format.ts'
 
 export const levelLabel: Record<Level, string> = {
   low: 'Low',
@@ -46,4 +46,40 @@ export function planSummary(routes: Route[]) {
   if (safe === 0) return `${found} Every route has severe weather.`
   if (safe === 1) return `${found} Only one avoids severe weather.`
   return `${found} ${safe} avoid severe weather.`
+}
+
+export function tripTitle(trip: Trip) {
+  return `${shortPlaceName(trip.origin.name)} to ${shortPlaceName(trip.destination.name)}`
+}
+
+export function stretchTitle(stretch: Stretch) {
+  const miles = `mi ${formatMiles(stretch.start_mi)} to ${formatMiles(stretch.end_mi)}`
+  if (stretch.level === 'low') return `Clear for ${formatMiles(stretch.end_mi - stretch.start_mi)} mi`
+  if (stretch.level === 'no_travel') return `No travel · ${miles}`
+  return `${levelLabel[stretch.level]} ${stretch.cause} · ${miles}`
+}
+
+export function stretchDetail(stretch: Stretch, peak: Checkpoint) {
+  const until = `until ${formatTime(stretch.end_eta)}`
+  if (stretch.level === 'low') return `Low risk ${until}`
+  const near = stretch.place ? ` near ${stretch.place}` : ''
+  return `${conditionsText(peak, stretch.cause)}${near}, ${until}`
+}
+
+export function conditionsText(checkpoint: Checkpoint, cause: Cause) {
+  if (cause === 'rain') return `${checkpoint.rain.toFixed(2)} in/h rain`
+  if (cause === 'snow') return `${checkpoint.snow.toFixed(1)} in/h snow`
+  return `${Math.round(checkpoint.wind)} mph wind, gusts ${Math.round(checkpoint.gust)}`
+}
+
+export function precipitationText(checkpoint: Checkpoint) {
+  const parts = []
+  if (checkpoint.rain > 0) parts.push(`${checkpoint.rain.toFixed(2)} in/h rain`)
+  if (checkpoint.snow > 0) parts.push(`${checkpoint.snow.toFixed(1)} in/h snow`)
+  return parts.length ? parts.join(', ') : 'None'
+}
+
+export function stretchAt(route: Route, index: number) {
+  const mi = route.checkpoints[index].mi
+  return route.stretches.findLast((stretch) => stretch.start_mi <= mi) ?? null
 }

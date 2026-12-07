@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson'
-import type { Plan, Trip } from '../../api.ts'
+import type { Plan, Route, Trip } from '../../api.ts'
 import { riskColors } from '../../theme.ts'
 
 export function routeFeatures(plan: Plan): FeatureCollection {
@@ -45,9 +45,9 @@ export function endpointFeatures(trip: Trip): FeatureCollection {
   }
 }
 
-export function planBounds(plan: Plan): [[number, number], [number, number]] {
+export function routesBounds(routes: Route[]): [[number, number], [number, number]] {
   let [west, south, east, north] = [180, 90, -180, -90]
-  for (const route of plan.routes) {
+  for (const route of routes) {
     for (const [lon, lat] of route.geometry.coordinates) {
       west = Math.min(west, lon)
       south = Math.min(south, lat)

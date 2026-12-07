@@ -2,15 +2,19 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Trip } from '../api.ts'
 import { fetchPlan } from '../api.ts'
-import { MapView } from '../components/map/MapView.tsx'
+import { MapView, type PickedCheckpoint } from '../components/map/MapView.tsx'
 import { Panel } from '../components/Panel.tsx'
+import { RouteDetails } from '../components/RouteDetails.tsx'
 import { RoutesPanel } from '../components/RoutesPanel.tsx'
 import { TripForm } from '../components/TripForm.tsx'
 
+type Step = 'plan' | 'compare' | 'details'
+
 export function TripPlannerPage() {
   const [trip, setTrip] = useState<Trip | null>(null)
-  const [editing, setEditing] = useState(true)
+  const [step, setStep] = useState<Step>('plan')
   const [chosenId, setChosenId] = useState<string | null>(null)
+  const [picked, setPicked] = useState<PickedCheckpoint | null>(null)
 
   const plan = useQuery({
     queryKey: ['plan', trip],
@@ -21,35 +25,60 @@ export function TripPlannerPage() {
   })
 
   const routes = plan.data?.routes ?? []
-  const selectedId = routes.some((route) => route.id === chosenId) ? chosenId : (routes[0]?.id ?? null)
-  const showRoutes = !editing && trip !== null
+  const selected = routes.find((route) => route.id === chosenId) ?? routes[0]
+  const showDetails = step === 'details' && plan.data && selected
+  const onMap = step !== 'plan' && trip !== null
 
   function submit(next: Trip) {
     setTrip(next)
     setChosenId(null)
-    setEditing(false)
+    setPicked(null)
+    setStep('compare')
+  }
+
+  function selectRoute(id: string) {
+    if (id === selected?.id) return
+    setChosenId(id)
+    setPicked(null)
+  }
+
+  function goTo(next: Step) {
+    setPicked(null)
+    setStep(next)
   }
 
   return (
     <>
       <MapView
-        trip={showRoutes ? trip : null}
-        plan={showRoutes ? plan.data : undefined}
-        selectedId={selectedId}
-        onSelectRoute={setChosenId}
+        trip={onMap ? trip : null}
+        plan={onMap ? plan.data : undefined}
+        selectedId={selected?.id ?? null}
+        focused={step === 'details'}
+        picked={picked}
+        onSelectRoute={selectRoute}
+        onPick={setPicked}
       />
-      <Panel padded={!showRoutes}>
-        {showRoutes ? (
+      <Panel padded={step === 'plan'}>
+        {step === 'plan' || !trip ? (
+          <TripForm initialTrip={trip} onSubmit={submit} />
+        ) : showDetails ? (
+          <RouteDetails
+            trip={trip}
+            plan={plan.data}
+            route={selected}
+            onBack={() => goTo('compare')}
+            onSwitch={selectRoute}
+            onPick={(index) => setPicked({ routeId: selected.id, index })}
+          />
+        ) : (
           <RoutesPanel
             trip={trip}
             plan={plan}
-            selectedId={selectedId}
-            onSelect={setChosenId}
-            onOpen={setChosenId}
-            onEdit={() => setEditing(true)}
+            selectedId={selected?.id ?? null}
+            onSelect={selectRoute}
+            onOpen={() => goTo('details')}
+            onEdit={() => goTo('plan')}
           />
-        ) : (
-          <TripForm initialTrip={trip} onSubmit={submit} />
         )}
       </Panel>
     </>

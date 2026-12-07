@@ -3,33 +3,37 @@ import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import type { Trip } from '../api.ts'
 import { colors } from '../theme.ts'
-import { formatDayTime, formatPounds, shortPlaceName } from '../utils/format.ts'
 
-type Props = { trip: Trip; onBack: () => void; action?: string }
+type Props = {
+  title: string
+  overline?: string
+  subtitle?: string
+  backLabel: string
+  onBack: () => void
+  action?: { label: string; onClick: () => void }
+}
 
-export function PanelHeader({ trip, onBack, action }: Props) {
+export function PanelHeader({ title, overline, subtitle, backLabel, onBack, action }: Props) {
   return (
     <Stack
       direction="row"
       spacing={1}
-      sx={{ alignItems: 'flex-start', px: 1.5, py: 2, borderBottom: `1px solid ${colors.border}` }}
+      sx={{ alignItems: 'flex-start', px: 1.5, py: 2, borderBottom: `1px solid ${colors.border}`, flex: 'none' }}
     >
-      <IconButton aria-label="Back to trip" onClick={onBack}>
+      <IconButton aria-label={backLabel} onClick={onBack}>
         <BackIcon />
       </IconButton>
       <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
+        {overline && <Typography sx={{ color: colors.secondary, fontSize: 14 }}>{overline}</Typography>}
         <Typography component="h2" sx={{ fontSize: 19, fontWeight: 700 }}>
-          {shortPlaceName(trip.origin.name)} to {shortPlaceName(trip.destination.name)}
+          {title}
         </Typography>
-        <Typography sx={{ color: colors.secondary, fontSize: 14 }}>
-          {formatDayTime(trip.departure)} · {formatPounds(trip.loadLb)} lb · every {trip.intervalMi} mi
-        </Typography>
+        {subtitle && <Typography sx={{ color: colors.secondary, fontSize: 14 }}>{subtitle}</Typography>}
       </Box>
       {action && (
-        <Button onClick={onBack} sx={{ fontSize: 15 }}>
-          {action}
+        <Button onClick={action.onClick} sx={{ fontSize: 15 }}>
+          {action.label}
         </Button>
       )}
     </Stack>

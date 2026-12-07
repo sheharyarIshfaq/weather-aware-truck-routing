@@ -8,7 +8,8 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { Plan, Trip } from '../api.ts'
 import { ApiError } from '../api.ts'
 import { colors } from '../theme.ts'
-import { planSummary } from '../utils/routeText.ts'
+import { formatDayTime, formatPounds } from '../utils/format.ts'
+import { planSummary, tripTitle } from '../utils/routeText.ts'
 import { PanelHeader } from './PanelHeader.tsx'
 import { RouteCard } from './RouteCard.tsx'
 
@@ -24,7 +25,13 @@ type Props = {
 export function RoutesPanel({ trip, plan, selectedId, onSelect, onOpen, onEdit }: Props) {
   return (
     <>
-      <PanelHeader trip={trip} onBack={onEdit} action="Edit" />
+      <PanelHeader
+        title={tripTitle(trip)}
+        subtitle={`${formatDayTime(trip.departure)} · ${formatPounds(trip.loadLb)} lb · every ${trip.intervalMi} mi`}
+        backLabel="Back to trip"
+        onBack={onEdit}
+        action={{ label: 'Edit', onClick: onEdit }}
+      />
       {plan.isPending && <Loading />}
       {plan.isError && <PlanError error={plan.error} onRetry={() => plan.refetch()} onEdit={onEdit} />}
       {plan.data && (
