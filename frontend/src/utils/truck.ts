@@ -2,7 +2,7 @@ import type { Route } from '../api.ts'
 
 const EARTH_RADIUS_MI = 3958.8
 
-export type TruckPath = { coords: [number, number][]; miles: number[]; etas: number[]; stops: number[] }
+export type TruckPath = { coords: [number, number][]; miles: number[]; etas: number[]; stops: number[]; scale: number }
 
 export function truckPath(route: Route): TruckPath {
   const coords = route.geometry.coordinates
@@ -14,17 +14,23 @@ export function truckPath(route: Route): TruckPath {
     miles,
     etas: route.checkpoints.map((checkpoint) => new Date(checkpoint.eta).getTime()),
     stops: route.checkpoints.map((checkpoint) => checkpoint.mi * scale),
+    scale,
   }
 }
 
-export function truckPosition(path: TruckPath, time: number): [number, number] | null {
+export type TruckSpot = { position: [number, number]; mile: number }
+
+export function truckSpot(path: TruckPath, time: number): TruckSpot | null {
   const { etas, stops } = path
   if (time < etas[0]) return null
-  if (time >= etas[etas.length - 1]) return path.coords[path.coords.length - 1]
+  if (time >= etas[etas.length - 1]) {
+    return { position: path.coords[path.coords.length - 1], mile: stops[stops.length - 1] / path.scale }
+  }
   const next = Math.max(1, etas.findIndex((eta) => eta >= time))
   const span = etas[next] - etas[next - 1]
   const share = span ? (time - etas[next - 1]) / span : 1
-  return pointAtMile(path, stops[next - 1] + (stops[next] - stops[next - 1]) * share)
+  const mile = stops[next - 1] + (stops[next] - stops[next - 1]) * share
+  return { position: pointAtMile(path, mile), mile: mile / path.scale }
 }
 
 function pointAtMile({ coords, miles }: TruckPath, mile: number): [number, number] {

@@ -93,7 +93,11 @@ export function MapView({ trip, plan, selectedId, focused, picked, weather, onSe
       {plan && trip && selected && (
         <>
           <WeatherToggle on={weather.on} loading={weather.loading} failed={weather.failed} onToggle={weather.onToggle} />
-          <WeatherBar route={selected} departure={trip.departure} heatReady={Boolean(weather.heatmap && weather.on)} />
+          <WeatherBar
+            route={selected}
+            departure={trip.departure}
+            destination={trip.destination.name}
+            heatReady={Boolean(weather.heatmap && weather.on)} />
         </>
       )}
       {pickedRoute && picked && (

@@ -4,8 +4,12 @@ import { Layer, Source } from 'react-map-gl/maplibre'
 import type { Plan } from '../../api.ts'
 import { colors } from '../../theme.ts'
 import { routeFeatures } from './geojson.ts'
+import { ROUTE_DRIVEN_LAYER, drivenGradient } from './routeProgress.ts'
 
 export const ROUTE_HIT_LAYER = 'route-hit'
+
+
+const NOT_STARTED = drivenGradient(0)
 
 type Props = { plan: Plan; selectedId: string | null; focused: boolean }
 
@@ -17,7 +21,7 @@ export function RouteLayers({ plan, selectedId, focused }: Props) {
   const alternativeLayout = { ...lineLayout, visibility: focused ? 'none' : 'visible' } as const
 
   return (
-    <Source id="routes" type="geojson" data={data}>
+    <Source id="routes" type="geojson" data={data} lineMetrics>
       <Layer
         id="route-alt-casing"
         type="line"
@@ -45,6 +49,13 @@ export function RouteLayers({ plan, selectedId, focused }: Props) {
         filter={isSelected}
         layout={lineLayout}
         paint={{ 'line-color': colors.routeLine, 'line-width': 5 }}
+      />
+      <Layer
+        id={ROUTE_DRIVEN_LAYER}
+        type="line"
+        filter={isSelected}
+        layout={lineLayout}
+        paint={{ 'line-width': 5, 'line-gradient': NOT_STARTED }}
       />
       <Layer
         id={ROUTE_HIT_LAYER}

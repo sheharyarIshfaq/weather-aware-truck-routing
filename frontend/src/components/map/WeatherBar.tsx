@@ -2,15 +2,16 @@ import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { Marker } from 'maplibre-gl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMap } from 'react-map-gl/maplibre'
 import type { Route } from '../../api.ts'
 import { colors, panelShadow, riskColors } from '../../theme.ts'
-import { formatDuration, formatTime } from '../../utils/format.ts'
+import { formatDuration, formatMiles, formatTime, shortPlaceName } from '../../utils/format.ts'
 import { LAST_HOUR, heatWeight } from '../../utils/heatmap.ts'
-import { truckPath, truckPosition } from '../../utils/truck.ts'
+import { type TruckSpot, truckPath, truckSpot } from '../../utils/truck.ts'
 import { HEAT_LAYER } from './HeatmapLayer.tsx'
+import { ROUTE_DRIVEN_LAYER, drivenGradient } from './routeProgress.ts'
+import { createTruckMarker, type TruckState } from './truckMarker.ts'
 
 const HOURS_PER_SECOND = 4
 const TICK_HOURS = [0, 12, 24, 36, 48]
@@ -25,9 +26,9 @@ const weekdayTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour:
 const weekdayHour = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric' })
 const hourOnly = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
 
-type Props = { route: Route; departure: string; heatReady: boolean }
+type Props = { route: Route; departure: string; destination: string; heatReady: boolean }
 
-export function WeatherBar({ route, departure, heatReady }: Props) {
+export function WeatherBar({ route, departure, destination, heatReady }: Props) {
   const { current: mapRef } = useMap()
   const start = useMemo(() => new Date(departure).getTime(), [departure])
   const path = useMemo(() => truckPath(route), [route])
@@ -39,8 +40,29 @@ export function WeatherBar({ route, departure, heatReady }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const timeLabel = useRef<HTMLSpanElement>(null)
   const offsetLabel = useRef<HTMLSpanElement>(null)
-  const truck = useRef<{ marker: Marker; label: HTMLSpanElement } | null>(null)
+  const truck = useRef<ReturnType<typeof createTruckMarker> | null>(null)
   const [playing, setPlaying] = useState(false)
+
+  const truckState = useCallback(
+    (time: number, spot: TruckSpot | null): TruckState => {
+      if (!spot) return { kind: 'hidden' }
+      if (time >= arrival) {
+        return {
+          kind: 'arrived',
+          position: spot.position,
+          title: `Arrived in ${shortPlaceName(destination)}`,
+          detail: `${formatTime(arrival)} · ${formatDuration(route.duration_s)} drive`,
+        }
+      }
+      return {
+        kind: 'driving',
+        position: spot.position,
+        title: `Truck at ${formatTime(time)}`,
+        detail: `${formatMiles(route.distance_mi - spot.mile)} mi to go`,
+      }
+    },
+    [arrival, destination, route],
+  )
 
   const apply = useCallback(() => {
     const map = mapRef?.getMap()
@@ -56,14 +78,13 @@ export function WeatherBar({ route, departure, heatReady }: Props) {
       input.current.setAttribute('aria-valuetext', weekdayTime.format(time))
     }
 
-    const position = truckPosition(path, time)
-    if (truck.current) {
-      const element = truck.current.marker.getElement()
-      element.style.visibility = position ? 'visible' : 'hidden'
-      if (position) truck.current.marker.setLngLat(position)
-      truck.current.label.textContent = time >= arrival ? `Arrived ${formatTime(arrival)}` : `Truck at ${formatTime(time)}`
+    const spot = truckSpot(path, time)
+    truck.current?.update(truckState(time, spot))
+    if (map?.getLayer(ROUTE_DRIVEN_LAYER)) {
+      const progress = spot ? Math.min(1, spot.mile / route.distance_mi) : 0
+      map.setPaintProperty(ROUTE_DRIVEN_LAYER, 'line-gradient', drivenGradient(progress))
     }
-  }, [mapRef, start, path, arrival])
+  }, [mapRef, start, path, route, truckState])
 
   const schedule = useCallback(() => {
     if (frame.current) return
@@ -76,11 +97,9 @@ export function WeatherBar({ route, departure, heatReady }: Props) {
   useEffect(() => {
     const map = mapRef?.getMap()
     if (!map) return
-    const { element, label } = truckElement()
-    const marker = new Marker({ element, anchor: 'left', offset: [-9, 0] }).setLngLat(path.coords[0]).addTo(map)
-    truck.current = { marker, label }
+    truck.current = createTruckMarker(map, path.coords[0])
     return () => {
-      marker.remove()
+      truck.current?.remove()
       truck.current = null
     }
   }, [mapRef, path])
@@ -225,18 +244,6 @@ function tickLabel(start: number, hour: number) {
   const sameDayAsPrevious =
     hour > 0 && new Date(time).toDateString() === new Date(time - 12 * 3_600_000).toDateString()
   return sameDayAsPrevious ? hourOnly.format(time) : weekdayHour.format(time)
-}
-
-function truckElement() {
-  const element = document.createElement('div')
-  element.style.cssText = 'display:flex;align-items:center;gap:6px;pointer-events:none'
-  const dot = document.createElement('span')
-  dot.style.cssText = `flex:none;box-sizing:border-box;width:18px;height:18px;border-radius:50%;background:${colors.ink};border:3px solid #fff;box-shadow:0 1px 4px rgba(16,24,40,.35)`
-  const label = document.createElement('span')
-  label.style.cssText =
-    'background:#fff;border-radius:6px;padding:3px 8px;font:600 13px "Public Sans",sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(16,24,40,.2)'
-  element.append(dot, label)
-  return { element, label }
 }
 
 const rangeStyles = {
