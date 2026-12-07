@@ -136,3 +136,7 @@
     animation: none;
   }
 }
+
+.truck--west .truck__icon {
+  transform: scaleX(-1);
+}

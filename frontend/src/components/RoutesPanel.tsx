@@ -12,6 +12,7 @@ import { formatDayTime, formatPounds } from '../utils/format.ts'
 import { planSummary, tripTitle } from '../utils/routeText.ts'
 import { PanelHeader } from './PanelHeader.tsx'
 import { RouteCard } from './RouteCard.tsx'
+import { ScrollArea } from './ScrollArea.tsx'
 
 type Props = {
   trip: Trip
@@ -44,7 +45,7 @@ export function RoutesPanel({ trip, plan, selectedId, onSelect, onOpen, onEdit }
               </Typography>
             )}
           </Box>
-          <Box sx={{ overflow: 'auto', flex: 1, minHeight: 0 }}>
+          <ScrollArea moreLabel="More routes">
             {plan.data.routes.map((route) => (
               <RouteCard
                 key={route.id}
@@ -55,7 +56,7 @@ export function RoutesPanel({ trip, plan, selectedId, onSelect, onOpen, onEdit }
                 onOpen={() => onOpen(route.id)}
               />
             ))}
-          </Box>
+          </ScrollArea>
           <Typography sx={{ px: 2.5, py: 1.75, fontSize: 14, color: colors.secondary }}>
             Ranked by no-travel and severe miles first, then high-risk miles, average risk and drive time.
           </Typography>

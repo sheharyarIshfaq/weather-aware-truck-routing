@@ -1,6 +1,8 @@
 import type { Route } from '../api.ts'
 
 const EARTH_RADIUS_MI = 3958.8
+// Looking a bit down the road keeps small bends from flipping the icon back and forth.
+const HEADING_LOOKAHEAD_MI = 20
 
 export type TruckPath = { coords: [number, number][]; miles: number[]; etas: number[]; stops: number[]; scale: number }
 
@@ -18,19 +20,30 @@ export function truckPath(route: Route): TruckPath {
   }
 }
 
-export type TruckSpot = { position: [number, number]; mile: number }
+export type TruckSpot = { position: [number, number]; mile: number; westbound: boolean }
 
 export function truckSpot(path: TruckPath, time: number): TruckSpot | null {
   const { etas, stops } = path
   if (time < etas[0]) return null
   if (time >= etas[etas.length - 1]) {
-    return { position: path.coords[path.coords.length - 1], mile: stops[stops.length - 1] / path.scale }
+    const end = path.miles[path.miles.length - 1]
+    return {
+      position: path.coords[path.coords.length - 1],
+      mile: stops[stops.length - 1] / path.scale,
+      westbound: isWestbound(path, end - HEADING_LOOKAHEAD_MI),
+    }
   }
   const next = Math.max(1, etas.findIndex((eta) => eta >= time))
   const span = etas[next] - etas[next - 1]
   const share = span ? (time - etas[next - 1]) / span : 1
   const mile = stops[next - 1] + (stops[next] - stops[next - 1]) * share
-  return { position: pointAtMile(path, mile), mile: mile / path.scale }
+  return { position: pointAtMile(path, mile), mile: mile / path.scale, westbound: isWestbound(path, mile) }
+}
+
+function isWestbound(path: TruckPath, mile: number) {
+  const from = pointAtMile(path, Math.max(0, mile))
+  const to = pointAtMile(path, mile + HEADING_LOOKAHEAD_MI)
+  return to[0] < from[0]
 }
 
 function pointAtMile({ coords, miles }: TruckPath, mile: number): [number, number] {

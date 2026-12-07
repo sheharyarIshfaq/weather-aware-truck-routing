@@ -3,6 +3,7 @@ import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
+import { useEffect, useRef } from 'react'
 import { colors } from '../theme.ts'
 
 type Props = {
@@ -15,6 +16,12 @@ type Props = {
 }
 
 export function PanelHeader({ title, overline, subtitle, backLabel, onBack, action }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+  }, [])
+
   return (
     <Stack
       direction="row"
@@ -26,7 +33,7 @@ export function PanelHeader({ title, overline, subtitle, backLabel, onBack, acti
       </IconButton>
       <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
         {overline && <Typography sx={{ color: colors.secondary, fontSize: 14 }}>{overline}</Typography>}
-        <Typography component="h2" sx={{ fontSize: 19, fontWeight: 700 }}>
+        <Typography component="h2" ref={heading} tabIndex={-1} sx={{ fontSize: 19, fontWeight: 700, outline: 'none' }}>
           {title}
         </Typography>
         {subtitle && <Typography sx={{ color: colors.secondary, fontSize: 14 }}>{subtitle}</Typography>}

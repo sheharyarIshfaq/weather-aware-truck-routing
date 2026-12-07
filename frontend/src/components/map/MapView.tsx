@@ -1,3 +1,4 @@
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useRef, useState } from 'react'
 import Map, { NavigationControl, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { Heatmap, Plan, Trip } from '../../api.ts'
@@ -14,7 +15,8 @@ import { WeatherToggle } from './WeatherToggle.tsx'
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 const INITIAL_VIEW = { longitude: -98.5, latitude: 37.5, zoom: 4.3 }
-const FIT_PADDING = { top: 90, bottom: 150, left: 440, right: 70 }
+const WIDE_PADDING = { top: 90, bottom: 150, left: 440, right: 70 }
+const NARROW_PADDING = { top: 40, bottom: 250, left: 30, right: 30 }
 
 export type PickedCheckpoint = { routeId: string; index: number }
 
@@ -33,13 +35,18 @@ type Props = {
   focused: boolean
   picked: PickedCheckpoint | null
   weather: Weather
+  quiet: boolean
   onSelectRoute: (id: string) => void
   onPick: (picked: PickedCheckpoint | null) => void
+  onFocusChange: (focused: boolean) => void
+  onUserMove: () => void
 }
 
-export function MapView({ trip, plan, selectedId, focused, picked, weather, onSelectRoute, onPick }: Props) {
+export function MapView(props: Props) {
+  const { trip, plan, selectedId, focused, picked, weather, quiet, onSelectRoute, onPick, onFocusChange, onUserMove } = props
   const mapRef = useRef<MapRef>(null)
   const [hovering, setHovering] = useState(false)
+  const wide = useMediaQuery('(min-width: 900px)')
   const selected = plan?.routes.find((route) => route.id === selectedId)
   const pickedRoute = plan?.routes.find((route) => route.id === picked?.routeId)
   const fitTo = focused ? selectedId : null
@@ -47,8 +54,21 @@ export function MapView({ trip, plan, selectedId, focused, picked, weather, onSe
   useEffect(() => {
     if (!plan) return
     const routes = plan.routes.filter((route) => !fitTo || route.id === fitTo)
-    mapRef.current?.fitBounds(routesBounds(routes), { padding: FIT_PADDING, duration: 600 })
-  }, [plan, fitTo])
+    const padding = wide ? WIDE_PADDING : { ...NARROW_PADDING, top: window.innerHeight * 0.5 }
+    mapRef.current?.fitBounds(routesBounds(routes), { padding, duration: 600 })
+  }, [plan, fitTo, wide])
+
+  useEffect(() => {
+    if (!quiet || wide || !selected) return
+    mapRef.current?.fitBounds(routesBounds([selected]), { padding: { ...NARROW_PADDING, top: 80 }, duration: 600 })
+  }, [quiet, wide, selected])
+
+  useEffect(() => {
+    if (!picked) return
+    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && onPick(null)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [picked, onPick])
 
   useEffect(() => {
     const map = mapRef.current
@@ -75,21 +95,26 @@ export function MapView({ trip, plan, selectedId, focused, picked, weather, onSe
       ref={mapRef}
       initialViewState={INITIAL_VIEW}
       mapStyle={MAP_STYLE}
-      style={{ position: 'absolute', inset: 0 }}
+      style={{ position: 'absolute', inset: 0, isolation: 'isolate' }}
       attributionControl={{ compact: true }}
       interactiveLayerIds={plan ? [CHECKPOINT_LAYER, ROUTE_HIT_LAYER] : []}
       onClick={handleClick}
+      onMoveStart={(event) => event.originalEvent && onUserMove()}
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
       cursor={hovering ? 'pointer' : 'grab'}
     >
-      <NavigationControl position="bottom-right" showCompass={false} style={plan ? { marginBottom: 120 } : undefined} />
-      {plan && <RouteLayers plan={plan} selectedId={selectedId} focused={focused} />}
+      {wide && (
+        <NavigationControl position="bottom-right" showCompass={false} style={plan ? { marginBottom: 120 } : undefined} />
+      )}
+      {plan && (
+        <RouteLayers plan={plan} selectedId={selectedId} focused={focused} dimAlternatives={quiet || weather.on} />
+      )}
       {plan && weather.heatmap && <HeatmapLayer heatmap={weather.heatmap} visible={weather.on} />}
-      {plan && <CheckpointLayer plan={plan} selectedId={selectedId} focused={focused} picked={picked} />}
+      {plan && <CheckpointLayer plan={plan} selectedId={selectedId} focused={focused || quiet} picked={picked} />}
       {trip && <EndpointLayer trip={trip} />}
-      {plan && !focused && <TimeBubbles plan={plan} selectedId={selectedId} onSelect={onSelectRoute} />}
-      {focused && selected && <MileChips route={selected} />}
+      {plan && !focused && !quiet && !picked && <TimeBubbles plan={plan} selectedId={selectedId} onSelect={onSelectRoute} />}
+      {wide && focused && !quiet && selected && <MileChips route={selected} />}
       {plan && trip && selected && (
         <>
           <WeatherToggle on={weather.on} loading={weather.loading} failed={weather.failed} onToggle={weather.onToggle} />
@@ -97,7 +122,10 @@ export function MapView({ trip, plan, selectedId, focused, picked, weather, onSe
             route={selected}
             departure={trip.departure}
             destination={trip.destination.name}
-            heatReady={Boolean(weather.heatmap && weather.on)} />
+            heatReady={Boolean(weather.heatmap && weather.on)}
+            showLegend={weather.on}
+            onFocusChange={onFocusChange}
+          />
         </>
       )}
       {pickedRoute && picked && (

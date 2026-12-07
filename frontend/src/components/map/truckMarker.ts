@@ -2,8 +2,7 @@ import { Marker, type Map } from 'maplibre-gl'
 import './truckMarker.css'
 
 export type TruckState =
-  | { kind: 'driving'; position: [number, number]; title: string; detail: string }
-  | { kind: 'arrived'; position: [number, number]; title: string; detail: string }
+  | { kind: 'driving' | 'arrived'; position: [number, number]; westbound: boolean; title: string; detail: string }
   | { kind: 'hidden' }
 
 export function createTruckMarker(map: Map, start: [number, number]) {
@@ -31,6 +30,7 @@ export function createTruckMarker(map: Map, start: [number, number]) {
     // toggle() with an unchanged value is a no-op, so the arrival pulse plays once.
     element.classList.toggle('truck--arrived', state.kind === 'arrived')
     element.classList.toggle('truck--driving', state.kind === 'driving')
+    element.classList.toggle('truck--west', state.westbound)
     marker.setLngLat(state.position)
     if (title.textContent !== state.title) title.textContent = state.title
     if (detail.textContent !== state.detail) detail.textContent = state.detail

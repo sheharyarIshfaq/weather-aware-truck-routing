@@ -16,6 +16,9 @@ import { defaultDeparture, formatPounds, inputValueToIso, parsePounds, timeZoneN
 import { colors, riskColors } from '../theme.ts'
 import { PlaceField, type PlaceInput } from './PlaceField.tsx'
 
+const FORECAST_DAYS = 15
+const HOUR_MS = 3_600_000
+
 const DALLAS: Place = { name: 'Dallas, Texas, United States', lon: -96.799759, lat: 32.781339 }
 const DENVER: Place = { name: 'Denver, Colorado, United States', lon: -104.986109, lat: 39.741681 }
 
@@ -37,6 +40,7 @@ export function TripForm({ initialTrip, onSubmit }: Props) {
   const [checking, setChecking] = useState(false)
 
   const load = parsePounds(loadText)
+  const departureProblem = checkDeparture(departure)
 
   async function resolve(input: PlaceInput, emptyMessage: string): Promise<Place | PlaceProblem> {
     if (input.place) return input.place
@@ -64,8 +68,11 @@ export function TripForm({ initialTrip, onSubmit }: Props) {
       const found: Record<string, PlaceProblem> = {}
       if (!('lon' in from)) found.origin = from
       if (!('lon' in to)) found.destination = to
+      if ('lon' in from && 'lon' in to && from.lon === to.lon && from.lat === to.lat) {
+        found.destination = { message: 'Pick a destination that isn’t the starting point.', suggestion: null }
+      }
       setProblems(found)
-      if ('lon' in from && 'lon' in to && load !== null && departure) {
+      if (Object.keys(found).length === 0 && 'lon' in from && 'lon' in to && load !== null && !departureProblem) {
         onSubmit({
           origin: from,
           destination: to,
@@ -128,7 +135,7 @@ export function TripForm({ initialTrip, onSubmit }: Props) {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1.6fr) minmax(0, 1fr)' },
           gap: 1.5,
           mt: 2.5,
           '& .MuiInputBase-input': { px: 1.5, fontSize: 15 },
@@ -143,8 +150,8 @@ export function TripForm({ initialTrip, onSubmit }: Props) {
             fullWidth
             value={departure}
             onChange={(event) => setDeparture(event.target.value)}
-            error={!departure}
-            helperText={departure ? timeZoneName() : 'Pick a departure time.'}
+            error={Boolean(departureProblem)}
+            helperText={departureProblem ?? timeZoneName()}
           />
         </Box>
         <Box>
@@ -214,6 +221,14 @@ export function TripForm({ initialTrip, onSubmit }: Props) {
       </Button>
     </Box>
   )
+}
+
+function checkDeparture(value: string) {
+  if (!value) return 'Pick a departure time.'
+  const time = new Date(value).getTime()
+  if (time < Date.now() - HOUR_MS) return 'Pick a time that hasn’t passed.'
+  if (time > Date.now() + FORECAST_DAYS * 24 * HOUR_MS) return `Forecasts only reach ${FORECAST_DAYS} days ahead.`
+  return null
 }
 
 function Suggestion({ problem, onPick }: { problem?: PlaceProblem; onPick: (place: Place) => void }) {

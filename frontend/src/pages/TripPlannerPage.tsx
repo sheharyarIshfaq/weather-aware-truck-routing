@@ -1,12 +1,17 @@
-import { useState } from 'react'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Trip } from '../api.ts'
 import { fetchHeatmap, fetchPlan } from '../api.ts'
 import { MapView, type PickedCheckpoint } from '../components/map/MapView.tsx'
 import { Panel } from '../components/Panel.tsx'
+import { PanelPill } from '../components/PanelPill.tsx'
 import { RouteDetails } from '../components/RouteDetails.tsx'
 import { RoutesPanel } from '../components/RoutesPanel.tsx'
 import { TripForm } from '../components/TripForm.tsx'
+import { usePanelFocus } from '../hooks/usePanelFocus.ts'
+import { formatDuration } from '../utils/format.ts'
+import { tripTitle } from '../utils/routeText.ts'
 
 type Step = 'plan' | 'compare' | 'details'
 
@@ -15,7 +20,10 @@ export function TripPlannerPage() {
   const [step, setStep] = useState<Step>('plan')
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PickedCheckpoint | null>(null)
-  const [weatherOn, setWeatherOn] = useState(false)
+  const [weatherOn, setWeatherOn] = useState(true)
+  const narrow = useMediaQuery('(max-width: 899.95px)')
+  const panel = usePanelFocus(narrow)
+  const { onFocusChange } = panel
 
   const plan = useQuery({
     queryKey: ['plan', trip],
@@ -38,6 +46,14 @@ export function TripPlannerPage() {
   const showDetails = step === 'details' && plan.data && selected
   const onMap = step !== 'plan' && trip !== null
 
+  const handleFocusChange = useCallback(
+    (focused: boolean) => {
+      if (focused) setPicked(null)
+      onFocusChange(focused)
+    },
+    [onFocusChange],
+  )
+
   function submit(next: Trip) {
     setTrip(next)
     setChosenId(null)
@@ -53,7 +69,35 @@ export function TripPlannerPage() {
 
   function goTo(next: Step) {
     setPicked(null)
+    panel.expand()
     setStep(next)
+  }
+
+  let content
+  if (step === 'plan' || !trip) {
+    content = <TripForm initialTrip={trip} onSubmit={submit} />
+  } else if (showDetails) {
+    content = (
+      <RouteDetails
+        trip={trip}
+        plan={plan.data}
+        route={selected}
+        onBack={() => goTo('compare')}
+        onSwitch={selectRoute}
+        onPick={(index) => setPicked({ routeId: selected.id, index })}
+      />
+    )
+  } else {
+    content = (
+      <RoutesPanel
+        trip={trip}
+        plan={plan}
+        selectedId={selected?.id ?? null}
+        onSelect={selectRoute}
+        onOpen={() => goTo('details')}
+        onEdit={() => goTo('plan')}
+      />
+    )
   }
 
   return (
@@ -71,32 +115,22 @@ export function TripPlannerPage() {
           failed: heatmap.isError,
           onToggle: () => setWeatherOn(!weatherOn),
         }}
+        quiet={panel.quiet}
         onSelectRoute={selectRoute}
         onPick={setPicked}
+        onFocusChange={handleFocusChange}
+        onUserMove={() => onMap && panel.collapse()}
       />
-      <Panel padded={step === 'plan'}>
-        {step === 'plan' || !trip ? (
-          <TripForm initialTrip={trip} onSubmit={submit} />
-        ) : showDetails ? (
-          <RouteDetails
-            trip={trip}
-            plan={plan.data}
-            route={selected}
-            onBack={() => goTo('compare')}
-            onSwitch={selectRoute}
-            onPick={(index) => setPicked({ routeId: selected.id, index })}
-          />
-        ) : (
-          <RoutesPanel
-            trip={trip}
-            plan={plan}
-            selectedId={selected?.id ?? null}
-            onSelect={selectRoute}
-            onOpen={() => goTo('details')}
-            onEdit={() => goTo('plan')}
-          />
-        )}
-      </Panel>
+      {onMap && panel.collapsed ? (
+        <PanelPill
+          label={selected ? `${tripTitle(trip)} · ${formatDuration(selected.duration_s)}` : tripTitle(trip)}
+          onOpen={panel.expand}
+        />
+      ) : (
+        <Panel padded={step === 'plan'} tallOnPhone={step === 'plan'}>
+          {content}
+        </Panel>
+      )}
     </>
   )
 }

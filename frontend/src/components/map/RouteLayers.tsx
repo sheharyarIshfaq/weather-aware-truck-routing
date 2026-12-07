@@ -11,14 +11,15 @@ export const ROUTE_HIT_LAYER = 'route-hit'
 
 const NOT_STARTED = drivenGradient(0)
 
-type Props = { plan: Plan; selectedId: string | null; focused: boolean }
+type Props = { plan: Plan; selectedId: string | null; focused: boolean; dimAlternatives: boolean }
 
-export function RouteLayers({ plan, selectedId, focused }: Props) {
+export function RouteLayers({ plan, selectedId, focused, dimAlternatives }: Props) {
   const data = useMemo(() => routeFeatures(plan), [plan])
   const isSelected: FilterSpecification = ['==', ['get', 'id'], selectedId ?? '']
   const isAlternative: FilterSpecification = ['!=', ['get', 'id'], selectedId ?? '']
   const lineLayout: LineLayerSpecification['layout'] = { 'line-join': 'round', 'line-cap': 'round' }
   const alternativeLayout = { ...lineLayout, visibility: focused ? 'none' : 'visible' } as const
+  const alternativeOpacity = dimAlternatives ? 0.35 : 1
 
   return (
     <Source id="routes" type="geojson" data={data} lineMetrics>
@@ -27,14 +28,14 @@ export function RouteLayers({ plan, selectedId, focused }: Props) {
         type="line"
         filter={isAlternative}
         layout={alternativeLayout}
-        paint={{ 'line-color': '#9AA3AD', 'line-width': 6 }}
+        paint={{ 'line-color': '#9AA3AD', 'line-width': 6, 'line-opacity': alternativeOpacity }}
       />
       <Layer
         id="route-alt"
         type="line"
         filter={isAlternative}
         layout={alternativeLayout}
-        paint={{ 'line-color': colors.alternative, 'line-width': 3.5 }}
+        paint={{ 'line-color': colors.alternative, 'line-width': 3.5, 'line-opacity': alternativeOpacity }}
       />
       <Layer
         id="route-selected-casing"

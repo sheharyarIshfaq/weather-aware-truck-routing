@@ -16,12 +16,21 @@ type Props = {
 
 export function PlaceField({ label, value, onChange, error }: Props) {
   const query = useDebouncedValue(value.text.trim(), 250)
-  const { data: options = [], isFetching } = useQuery({
+  const search = useQuery({
     queryKey: ['geocode', query],
     queryFn: ({ signal }) => searchPlaces(query, signal),
     enabled: query.length >= 2 && !value.place,
     staleTime: Infinity,
   })
+  const options = search.data ?? []
+  const searching = query.length >= 2 && !value.place
+  const hint = !searching
+    ? undefined
+    : search.isError
+      ? 'Place search is unavailable right now.'
+      : search.isSuccess && options.length === 0
+        ? 'No matching places. Try a city and state.'
+        : undefined
 
   return (
     <Autocomplete<Place, false, false, true>
@@ -29,7 +38,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
       options={value.place ? [] : options}
       value={value.place}
       inputValue={value.text}
-      loading={isFetching}
+      loading={search.isFetching}
       filterOptions={(all) => all}
       getOptionLabel={(option) => (typeof option === 'string' ? option : option.name)}
       isOptionEqualToValue={(option, selected) =>
@@ -46,7 +55,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
           {...params}
           placeholder={label}
           error={Boolean(error)}
-          helperText={error}
+          helperText={error ?? hint}
           slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps.htmlInput, 'aria-label': label } }}
         />
       )}

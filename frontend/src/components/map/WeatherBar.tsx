@@ -2,7 +2,9 @@ import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useMap } from 'react-map-gl/maplibre'
 import type { Route } from '../../api.ts'
 import { colors, panelShadow, riskColors } from '../../theme.ts'
@@ -12,6 +14,7 @@ import { type TruckSpot, truckPath, truckSpot } from '../../utils/truck.ts'
 import { HEAT_LAYER } from './HeatmapLayer.tsx'
 import { ROUTE_DRIVEN_LAYER, drivenGradient } from './routeProgress.ts'
 import { createTruckMarker, type TruckState } from './truckMarker.ts'
+import { CONTROLS_Z } from './layers.ts'
 
 const HOURS_PER_SECOND = 4
 const TICK_HOURS = [0, 12, 24, 36, 48]
@@ -22,13 +25,24 @@ const LEGEND = [
   ['no_travel', 'No travel'],
 ] as const
 
+// How far from each edge the truck may get before the map pans to follow it.
+const WIDE_FOLLOW_MARGIN = { top: 90, right: 90, bottom: 170, left: 460 }
+const NARROW_FOLLOW_MARGIN = { top: 80, right: 40, bottom: 200, left: 40 }
+
 const weekdayTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 const weekdayHour = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric' })
 const hourOnly = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
 
-type Props = { route: Route; departure: string; destination: string; heatReady: boolean }
+type Props = {
+  route: Route
+  departure: string
+  destination: string
+  heatReady: boolean
+  showLegend: boolean
+  onFocusChange: (focused: boolean) => void
+}
 
-export function WeatherBar({ route, departure, destination, heatReady }: Props) {
+export function WeatherBar({ route, departure, destination, heatReady, showLegend, onFocusChange }: Props) {
   const { current: mapRef } = useMap()
   const start = useMemo(() => new Date(departure).getTime(), [departure])
   const path = useMemo(() => truckPath(route), [route])
@@ -42,6 +56,9 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
   const offsetLabel = useRef<HTMLSpanElement>(null)
   const truck = useRef<ReturnType<typeof createTruckMarker> | null>(null)
   const [playing, setPlaying] = useState(false)
+  const [scrubbing, setScrubbing] = useState(false)
+  const following = useRef(false)
+  const wide = useMediaQuery('(min-width: 900px)')
 
   const truckState = useCallback(
     (time: number, spot: TruckSpot | null): TruckState => {
@@ -50,6 +67,7 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
         return {
           kind: 'arrived',
           position: spot.position,
+          westbound: spot.westbound,
           title: `Arrived in ${shortPlaceName(destination)}`,
           detail: `${formatTime(arrival)} · ${formatDuration(route.duration_s)} drive`,
         }
@@ -57,6 +75,7 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
       return {
         kind: 'driving',
         position: spot.position,
+        westbound: spot.westbound,
         title: `Truck at ${formatTime(time)}`,
         detail: `${formatMiles(route.distance_mi - spot.mile)} mi to go`,
       }
@@ -80,11 +99,12 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
 
     const spot = truckSpot(path, time)
     truck.current?.update(truckState(time, spot))
+    if (map && spot && following.current) keepInView(map, spot.position, wide ? WIDE_FOLLOW_MARGIN : NARROW_FOLLOW_MARGIN)
     if (map?.getLayer(ROUTE_DRIVEN_LAYER)) {
       const progress = spot ? Math.min(1, spot.mile / route.distance_mi) : 0
       map.setPaintProperty(ROUTE_DRIVEN_LAYER, 'line-gradient', drivenGradient(progress))
     }
-  }, [mapRef, start, path, route, truckState])
+  }, [mapRef, start, path, route, truckState, wide])
 
   const schedule = useCallback(() => {
     if (frame.current) return
@@ -123,6 +143,22 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
+  useEffect(() => {
+    following.current = playing
+    onFocusChange(playing || scrubbing)
+  }, [playing, scrubbing, onFocusChange])
+
+  useEffect(() => {
+    if (!scrubbing) return
+    const stop = () => setScrubbing(false)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    return () => {
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+  }, [scrubbing])
+
   function togglePlay() {
     if (!playing && hour.current >= LAST_HOUR) hour.current = 0
     setPlaying(!playing)
@@ -131,18 +167,22 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
   return (
     <Stack
       direction="row"
-      spacing={3}
+      useFlexGap
       sx={{
         position: 'absolute',
-        left: 440,
-        right: 24,
-        bottom: 24,
+        zIndex: CONTROLS_Z,
+        left: { xs: 12, md: 440 },
+        right: { xs: 12, md: 24 },
+        bottom: { xs: 34, md: 24 },
+        flexWrap: 'wrap',
+        columnGap: { xs: 2, lg: 3 },
+        rowGap: 1.5,
         alignItems: 'center',
         bgcolor: '#fff',
         borderRadius: '14px',
         boxShadow: panelShadow,
-        px: 2.5,
-        py: 2,
+        px: { xs: 2, md: 2.5 },
+        py: { xs: 1.5, md: 2 },
       }}
     >
       <IconButton
@@ -153,12 +193,18 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
         {playing ? <PauseIcon /> : <PlayIcon />}
       </IconButton>
 
-      <Box sx={{ width: 196, flex: 'none' }}>
-        <Typography component="span" ref={timeLabel} sx={{ display: 'block', fontWeight: 700, fontSize: 17 }} />
-        <Typography component="span" ref={offsetLabel} sx={{ display: 'block', fontSize: 14, color: colors.secondary }} />
+      <Box sx={{ width: { xs: 112, sm: 196 }, flex: 'none', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+        <Typography
+          component="span"
+          ref={timeLabel}
+          sx={{ display: 'block', fontWeight: 700, fontSize: { xs: 15, sm: 17 }, fontVariantNumeric: 'inherit' }}
+        />
+        <Typography component="span" ref={offsetLabel}
+          sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 14, color: colors.secondary, fontVariantNumeric: 'inherit' }}
+        />
       </Box>
 
-      <Box sx={{ flex: 1, minWidth: 0, position: 'relative', pt: 2.5 }}>
+      <Box sx={{ flex: '1 1 140px', minWidth: 0, position: 'relative', pt: 2.5 }}>
         {arrivalHour <= LAST_HOUR && <ArrivalTick hour={arrivalHour} time={arrival} />}
         <Box
           component="input"
@@ -173,7 +219,10 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
             hour.current = Number((event.target as HTMLInputElement).value)
             schedule()
           }}
-          onPointerDown={() => setPlaying(false)}
+          onPointerDown={() => {
+            setPlaying(false)
+            setScrubbing(true)
+          }}
           sx={rangeStyles}
         />
         <Box sx={{ position: 'relative', height: 18, mt: 0.5 }}>
@@ -182,6 +231,11 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
               key={tick}
               component="span"
               sx={{
+                display: {
+                  xs: index === 0 || index === TICK_HOURS.length - 1 ? 'block' : 'none',
+                  sm: index % 2 ? 'none' : 'block',
+                  lg: 'block',
+                },
                 position: 'absolute',
                 left: `${(tick / LAST_HOUR) * 100}%`,
                 transform: index === 0 ? 'none' : index === TICK_HOURS.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
@@ -196,14 +250,28 @@ export function WeatherBar({ route, departure, destination, heatReady }: Props) 
         </Box>
       </Box>
 
-      <Stack direction="row" spacing={1.5} sx={{ pl: 2.5, borderLeft: `1px solid ${colors.border}`, flex: 'none' }}>
-        {LEGEND.map(([level, label]) => (
-          <Stack key={level} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-            <Box sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: riskColors[level] }} />
-            <Typography sx={{ fontSize: 14 }}>{label}</Typography>
-          </Stack>
-        ))}
-      </Stack>
+      {showLegend && (
+        <Stack
+          direction="row"
+          useFlexGap
+          sx={{
+            flexWrap: 'wrap',
+            columnGap: 1.5,
+            rowGap: 0.5,
+            flex: { xs: '1 1 100%', lg: 'none' },
+            justifyContent: { xs: 'center', lg: 'flex-start' },
+            pl: { lg: 2.5 },
+            borderLeft: { lg: `1px solid ${colors.border}` },
+          }}
+        >
+          {LEGEND.map(([level, label]) => (
+            <Stack key={level} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <Box sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: riskColors[level] }} />
+              <Typography sx={{ fontSize: 14 }}>{label}</Typography>
+            </Stack>
+          ))}
+        </Stack>
+      )}
     </Stack>
   )
 }
@@ -232,6 +300,14 @@ function ArrivalTick({ hour, time }: { hour: number; time: number }) {
       <Box sx={{ position: 'absolute', top: 17, left: -1, width: 2, height: 14, bgcolor: colors.accent, borderRadius: 1 }} />
     </Box>
   )
+}
+
+function keepInView(map: MapLibreMap, position: [number, number], margin: typeof WIDE_FOLLOW_MARGIN) {
+  if (map.isMoving()) return
+  const { x, y } = map.project(position)
+  const { clientWidth: width, clientHeight: height } = map.getContainer()
+  const outside = x < margin.left || x > width - margin.right || y < margin.top || y > height - margin.bottom
+  if (outside) map.panTo(position, { duration: 900 })
 }
 
 function offsetText(hour: number) {

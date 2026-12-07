@@ -1,6 +1,7 @@
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
 import { colors } from '../../theme.ts'
+import { CONTROLS_Z } from './layers.ts'
 
 type Props = { on: boolean; loading: boolean; failed: boolean; onToggle: () => void }
 
@@ -15,8 +16,10 @@ export function WeatherToggle({ on, loading, failed, onToggle }: Props) {
       startIcon={loading && on ? <CircularProgress size={16} color="inherit" /> : <LayersIcon />}
       sx={{
         position: 'absolute',
-        top: 24,
-        right: 24,
+        zIndex: CONTROLS_Z,
+        top: { xs: 'auto', md: 24 },
+        bottom: { xs: 196, md: 'auto' },
+        right: { xs: 12, md: 24 },
         px: 2,
         py: 1,
         fontSize: 16,
