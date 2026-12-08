@@ -4,3 +4,4 @@ django-cors-headers>=4.9,<5
 httpx>=0.29,<0.30
 python-dotenv>=1.2,<2
 redis>=8.2,<9
+gunicorn>=27,<28
