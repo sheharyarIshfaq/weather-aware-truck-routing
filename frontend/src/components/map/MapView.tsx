@@ -1,6 +1,8 @@
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useRef, useState } from 'react'
 import Map, { NavigationControl, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
+import { setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { Heatmap, Plan, Trip } from '../../api.ts'
 import { CHECKPOINT_LAYER, CheckpointLayer } from './CheckpointLayer.tsx'
 import { CheckpointPopup } from './CheckpointPopup.tsx'
@@ -12,6 +14,9 @@ import { ROUTE_HIT_LAYER, RouteLayers } from './RouteLayers.tsx'
 import { TimeBubbles } from './TimeBubbles.tsx'
 import { WeatherBar } from './WeatherBar.tsx'
 import { WeatherToggle } from './WeatherToggle.tsx'
+
+// Once MapLibre is bundled it can't find its worker file next to itself, so point it there.
+setWorkerUrl(workerUrl)
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 const INITIAL_VIEW = { longitude: -98.5, latitude: 37.5, zoom: 4.3 }
