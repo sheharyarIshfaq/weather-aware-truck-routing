@@ -21,6 +21,11 @@ ERROR_STATUS = [
 KNOWN_ERRORS = tuple(kind for kind, _ in ERROR_STATUS)
 
 
+class HealthView(APIView):
+    def get(self, request):
+        return Response({'status': 'ok'})
+
+
 class PlanView(APIView):
     def post(self, request):
         trip = _trip(request)

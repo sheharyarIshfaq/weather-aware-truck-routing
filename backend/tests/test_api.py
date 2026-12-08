@@ -122,3 +122,9 @@ def test_heatmap_service_error_is_a_503(monkeypatch):
 
     monkeypatch.setattr(views, 'build_heatmap', failing_build_heatmap)
     assert APIClient().post('/api/heatmap', VALID, format='json').status_code == 503
+
+
+def test_health_is_ok():
+    response = APIClient().get('/api/health')
+    assert response.status_code == 200
+    assert response.json() == {'status': 'ok'}
